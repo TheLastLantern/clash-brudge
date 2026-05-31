@@ -1,49 +1,36 @@
-const express = require("express");
-const app = express();
-
-const PORT = process.env.PORT || 10000;
-const TOKEN = process.env.CLASH_TOKEN;
-const CLAN_TAG = (process.env.CLAN_TAG || "").replace("#", "").toUpperCase();
+const TOKEN = Deno.env.get("CLASH_TOKEN");
+const CLAN_TAG = (Deno.env.get("CLAN_TAG") || "").replace("#", "").toUpperCase();
 const API = "https://proxy.royaleapi.dev/v1";
 
 async function cr(path) {
   const r = await fetch(API + path, {
-    headers: { Authorization: `Bearer ${TOKEN}` }
+    headers: { Authorization: `Bearer ${TOKEN}` },
   });
-  const data = await r.json();
-  if (!r.ok) throw new Error(JSON.stringify(data));
-  return data;
+  const text = await r.text();
+  return new Response(text, {
+    status: r.status,
+    headers: { "content-type": "application/json" },
+  });
 }
 
-app.get("/health", (_req, res) => {
-  res.json({ ok: true });
-});
+Deno.serve((req) => {
+  const url = new URL(req.url);
 
-app.get("/clan/current", async (_req, res) => {
-  try {
-    const data = await cr(`/clans/%23${CLAN_TAG}`);
-    res.json(data);
-  } catch (e) {
-    res.status(500).json({ error: String(e.message || e) });
+  if (url.pathname === "/health") {
+    return Response.json({ ok: true });
   }
-});
 
-app.get("/clan/current/members", async (_req, res) => {
-  try {
-    const data = await cr(`/clans/%23${CLAN_TAG}/members`);
-    res.json(data);
-  } catch (e) {
-    res.status(500).json({ error: String(e.message || e) });
+  if (url.pathname === "/clan/current") {
+    return cr(`/clans/%23${CLAN_TAG}`);
   }
-});
 
-app.get("/clan/current/war", async (_req, res) => {
-  try {
-    const data = await cr(`/clans/%23${CLAN_TAG}/currentriverrace`);
-    res.json(data);
-  } catch (e) {
-    res.status(500).json({ error: String(e.message || e) });
+  if (url.pathname === "/clan/current/members") {
+    return cr(`/clans/%23${CLAN_TAG}/members`);
   }
-});
 
-app.listen(PORT, () => console.log("running"));
+  if (url.pathname === "/clan/current/war") {
+    return cr(`/clans/%23${CLAN_TAG}/currentriverrace`);
+  }
+
+  return new Response("Not found", { status: 404 });
+});
